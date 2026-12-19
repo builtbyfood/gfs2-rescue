@@ -50,11 +50,23 @@ between names, so the plugin cannot tell which is this cluster. Fix the cluster 
 
 ## Volumes
 
+**A volume shows a "No multipath" badge and has no buttons.** The hosts see the GFS2 filesystem on
+a single-path device (for example `/dev/sdc`), not on a multipath map. GFS2 Rescue identifies a LUN
+by its multipath WWID, so every step is disabled on it. A second path is not required: with
+`multipathd` running and the LUN not blacklisted, a LUN with one path still gets a
+`/dev/mapper/<wwid>` map.
+
+- On each host: `sudo multipath -ll`. If the LUN is not there, check that `multipathd` is running
+  and look at `find_multipaths` and the blacklist in `/etc/multipath.conf`.
+- Then **Rescan storage** and **Scan now**. The row moves to the normal list once every host
+  reports the multipath device.
+- If the filesystem is already mounted from the single-path device, unmount it on every host
+  before changing multipath. Try this on a test LUN first.
+
 **A LUN is missing from the list.**
 
 - Click **Rescan storage** to have each host look for new LUNs.
-- Check on a host that it is a multipath device: `sudo multipath -ll`. Single-path devices are not
-  listed.
+- Check on a host that it is a multipath device: `sudo multipath -ll`.
 - Check it really is GFS2: `sudo blkid -p /dev/mapper/<wwid>`. Only volumes whose superblock is
   GFS2 are listed, even if udev still has an older record saying otherwise.
 - Check the host is not left out (Hosts table).

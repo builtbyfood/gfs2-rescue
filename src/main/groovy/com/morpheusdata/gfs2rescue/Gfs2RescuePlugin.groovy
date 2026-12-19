@@ -16,7 +16,7 @@ import groovy.util.logging.Slf4j
 @Slf4j
 class Gfs2RescuePlugin extends Plugin {
 
-    static final String VERSION = '0.1.25'
+    static final String VERSION = '0.1.26'
 
     @Override
     String getCode() { return 'gfs2-rescue' }

@@ -429,11 +429,17 @@ class Gfs2RescueController implements PluginController {
                     warnings << "${grp.join(' and ')} have the same lock table ${v.lockTable}. Adopt the copy under a new datastore name before attaching it.".toString()
             }
         }
+        List singlePath = (s.merged.singlePath ?: []) as List
+        if (singlePath) {
+            warnings << ("${singlePath.size()} GFS2 ${singlePath.size() == 1 ? 'filesystem is' : 'filesystems are'} on a device without multipath " +
+                         "(${singlePath.collect { it.lockTable ?: it.uuid }.join(', ')}). ${singlePath.size() == 1 ? 'It is' : 'They are'} listed under GFS2 volumes, " +
+                         'but no step can run until the LUN has a multipath map (/dev/mapper/<wwid>). One path is enough.').toString()
+        }
         Map cred = settings.apiCredentialId() ? api.credential() : [ok: false, error: 'not set']
         return [success: true, version: Gfs2RescuePlugin.VERSION, scriptSha: runner.scriptSha,
                 cluster: [id: c.cluster.id, name: c.cluster.name?.toString(), dlmName: s.merged.clusterName,
                           hostCount: (c.hosts as List).size()],
-                hosts: s.hosts, volumes: s.merged.volumes, warnings: warnings,
+                hosts: s.hosts, volumes: s.merged.volumes, singlePath: singlePath, warnings: warnings,
                 apiConfigured: settings.apiCredentialId() != null,
                 apiCredential: cred.ok ? [id: cred.id, name: cred.name, type: cred.type] : [error: cred.error]]
     }

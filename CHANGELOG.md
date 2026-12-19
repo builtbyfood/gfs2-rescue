@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.26
+- **GFS2 on a device without multipath is now shown instead of silently left out.** A LUN reached
+  over a single iSCSI or FC path with no multipath map used to give an empty list and no reason.
+  The tab now lists it under GFS2 volumes, greyed out, with a **No multipath** badge, the hosts
+  and device names that see it, and what to do. A warning line at the top says the same.
+- No step runs on such a device, as before: it has no multipath WWID, it is not in the list the
+  server acts on, and its row has no button. One path is enough once the LUN has a
+  `/dev/mapper/<wwid>` map.
+- The same filesystem seen under different device names on different hosts is one row.
+- Host script unchanged (1.3). Docs: overview and troubleshooting updated.
+
 ## 0.1.25
 - **Nothing runs while a cluster page loads.** Before, the tab's script started as soon as the
   tab's HTML was in the page, so every cluster detail page ran a scan of every host

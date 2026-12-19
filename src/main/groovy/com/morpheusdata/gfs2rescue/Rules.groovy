@@ -23,7 +23,10 @@ class Rules {
 
     /**
      * hostResults: [[host: [id,name], data: inspect JSON map, units: [wwid...]] ...]
-     * Returns [clusterName, clusterNames (all seen), volumes: [...]] keyed by WWID (one row per LUN).
+     * Returns [clusterName, clusterNames (all seen), volumes: [...]] keyed by WWID (one row per LUN),
+     * plus singlePath: GFS2 filesystems a host sees on a device that is not a multipath map. Those are
+     * reported so the tab can say why they are missing from the list; they are never in `volumes`,
+     * so no step can find or act on them (0.1.26).
      * Keyed by WWID, not filesystem UUID: an array snapshot exported to the same hosts carries the
      * original's UUID, and keying by UUID merged the two LUNs into one row.
      */
@@ -43,6 +46,7 @@ class Rules {
         }
         List<Map> excluded = []
         Map<String, Map> vols = [:]
+        Map<String, Map> single = [:]
         hostResults.each { Map hr ->
             Map data = hr.data as Map
             if (!data) return
@@ -51,8 +55,20 @@ class Rules {
             if (cluster && hc != cluster) { excluded << [id: h.id, name: h.name, hostCluster: hc]; return }
             (data.volumes ?: []).each { Map v ->
                 String dev = v.device?.toString() ?: ''
-                if (!dev.startsWith('/dev/mapper/')) return            // single paths are not handled
                 if (!isGfs2(v)) return                                 // GFS2 only, whatever else a host reports
+                if (!dev.startsWith('/dev/mapper/')) {                 // single paths are shown, never handled
+                    // /dev/sdX names differ from host to host: one row per filesystem, not per device name
+                    String sk = (v.uuid ?: "${v.lockTable}|${v.size}").toString()
+                    Map sp = single.get(sk)
+                    if (sp == null) {
+                        sp = [uuid: v.uuid, size: v.size, lockTable: v.lockTable, lockProto: v.lockProto,
+                              fsName: v.fsName, journals: v.journals, seenOn: []]
+                        single.put(sk, sp)
+                    }
+                    (sp.seenOn as List) << [id: h.id, name: h.name, device: dev, type: v.type?.toString(),
+                                            mountpoint: v.mountedAt ? v.mountedAt.toString() : null]
+                    return
+                }
                 String key = v.wwid?.toString()
                 if (!key) return
                 Map m = vols.get(key)
@@ -76,7 +92,8 @@ class Rules {
             m.status = status(m, cluster)
         }
         return [clusterName: cluster, clusterNames: counts.keySet() as List, excludedHosts: excluded,
-                volumes: vols.values().sort { it.device } as List]
+                volumes: vols.values().sort { it.device } as List,
+                singlePath: single.values().sort { it.lockTable?.toString() ?: '' } as List]
     }
 
     /**

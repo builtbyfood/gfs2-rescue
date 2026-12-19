@@ -89,6 +89,8 @@ shell when the appliance is unavailable.
 ## Scope
 
 - Morpheus 9.1.0 or later, HVM clusters.
-- GFS2 on multipath devices (`/dev/mapper/<wwid>`). Single-path devices are not shown.
+- GFS2 on multipath devices (`/dev/mapper/<wwid>`). A GFS2 filesystem on a single-path device is
+  listed with a **No multipath** badge and the reason, but no step runs on it. One path is enough
+  once the LUN has a multipath map.
 - One step at a time per volume.
 - Defining recovered VMs from the old cluster's definitions is not automated in this version.

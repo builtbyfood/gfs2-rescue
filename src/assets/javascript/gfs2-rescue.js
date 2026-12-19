@@ -1,4 +1,4 @@
-/* GFS2 Rescue 0.1.25 - GFS2 Storage cluster tab.
+/* GFS2 Rescue 0.1.26 - GFS2 Storage cluster tab.
  * Loaded by the page watcher (hbs/gfs2RescueLoader) the first time the tab is visible, never on
  * page load. Nothing is requested from the plugin until then, and a scan of the hosts runs only
  * on Scan now (or on opening the tab, if the plugin is set to scan when the tab is opened).
@@ -112,6 +112,9 @@
     "#gr-root .gr-spin { display:inline-block; width:12px; height:12px; border:2px solid var(--gr-border); border-top-color:var(--gr-accent); border-radius:50%; animation:grSpin .7s linear infinite; vertical-align:middle; }",
     "@keyframes grSpin { to { transform:rotate(360deg); } }",
     "#gr-root [hidden] { display:none !important; }",
+    "#gr-root .gr-vol.gr-off > summary { opacity:.62; }",
+    "#gr-root .gr-b-nompath { background:#6b7280; color:#fff; }",
+    "#gr-root.gr-dark .gr-b-nompath { background:#4b5563; color:#e8edf4; }",
     "#gr-root .gr-auto { display:inline-flex; gap:6px; align-items:center; margin:0; font-weight:400; }"
   ].join('\n');
   function injectStyle() {
@@ -310,10 +313,11 @@
       });
       h += '</tbody></table></div></details>';
 
-      var vols = s.volumes || [];
+      var vols = s.volumes || [], single = s.singlePath || [];
       h += '<details class="gr-node" data-key="volumes"' + (isOpen('volumes', true) ? ' open' : '') + '><summary>GFS2 volumes <span class="gr-muted">(' +
-        vols.length + ' seen by this cluster\'s hosts)</span></summary><div class="gr-node-b">';
-      if (!vols.length) h += '<span class="gr-muted">No GFS2 volume on a multipath device is visible to these hosts.</span>';
+        vols.length + ' seen by this cluster\'s hosts' + (single.length ? ', ' + single.length + ' more without multipath' : '') + ')</span></summary><div class="gr-node-b">';
+      if (!vols.length) h += '<span class="gr-muted">No GFS2 volume on a multipath device is visible to these hosts.' +
+        (single.length ? ' The ' + (single.length === 1 ? 'one' : single.length) + ' below ' + (single.length === 1 ? 'is' : 'are') + ' not on multipath.' : '') + '</span>';
       vols.forEach(function (v) {
         var badge = { match: 'This cluster', foreign: 'From another cluster', 'in-use': 'In use', running: 'Step running', duplicate: 'Duplicate UUID' }[v.status] || v.status;
         var jWarn = v.journals < hostsCount ? ' <span class="gr-bad-text">(fewer than hosts)</span>' : '';
@@ -339,6 +343,30 @@
           '<div>Morpheus datastore</div><div>' + (v.datastore ? esc(v.datastore.name) : '<span class="gr-muted">none</span>') + '</div>' +
           '</div><button type="button" class="gr-btn gr-primary" data-work="' + esc(v.wwid) + '">' +
           (v.wwid === S.wwid ? 'Selected' : 'Work on this volume') + '</button></div></details>';
+      });
+      // GFS2 on a device that is not a multipath map (0.1.26): shown so the list explains itself.
+      // These rows have no WWID and no button; the server never offers a step on them.
+      single.forEach(function (v, i) {
+        var key = 'single:' + (v.uuid || i);
+        var where = (v.seenOn || []).map(function (o) { return o.name + ' (' + o.device + ')'; }).join(', ');
+        var mounted = (v.seenOn || []).filter(function (o) { return o.mountpoint; })
+          .map(function (o) { return o.name + ' at ' + o.mountpoint; }).join(', ');
+        h += '<details class="gr-vol gr-off" data-key="' + esc(key) + '"' + (isOpen(key, !vols.length) ? ' open' : '') + '><summary>' +
+          '<code>' + esc(((v.seenOn || [])[0] || {}).device || '-') + '</code>' +
+          '<span>' + esc(v.size) + '</span>' +
+          '<span class="gr-badge gr-b-nompath">No multipath</span>' +
+          '<code>' + esc(v.lockTable) + '</code>' +
+          '</summary><div class="gr-vol-b">' +
+          '<div class="gr-msg gr-warn">This GFS2 filesystem is on a single-path device, not a multipath map, so every step is disabled. ' +
+          'GFS2 Rescue identifies a LUN by its multipath WWID. One path is enough: with <code>multipathd</code> running and the LUN not ' +
+          'blacklisted it gets a <code>/dev/mapper/&lt;wwid&gt;</code> map. Check <code>multipath -ll</code> and <code>find_multipaths</code> in ' +
+          '<code>/etc/multipath.conf</code> on each host, then <b>Rescan storage</b> and <b>Scan now</b>.</div><div class="gr-kv">' +
+          '<div>Seen by</div><div>' + esc(where || '-') + '</div>' +
+          '<div>Filesystem UUID</div><div>' + esc(v.uuid || '-') + '</div>' +
+          '<div>Lock table</div><div><code>' + esc(v.lockTable || '-') + '</code></div>' +
+          '<div>Journals / hosts</div><div>' + esc(v.journals) + ' / ' + esc(hostsCount) + '</div>' +
+          '<div>Mounted on</div><div>' + (mounted ? esc(mounted) : '<span class="gr-muted">nowhere</span>') + '</div>' +
+          '</div></div></details>';
       });
       h += '</div></details><div id="gr-panel"></div>';
       body.innerHTML = h;
